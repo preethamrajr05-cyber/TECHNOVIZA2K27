@@ -13,7 +13,7 @@
 const CONFIG = {
   // Paste your deployed Google Apps Script Web App URL here (ends with /exec)
   // Leave empty until you deploy Code.gs (see README.md).
-  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzD8WGJ0q1lBpjvJVfbbgzKZIVrJxeTgP-amQPzgi8P2kEG3Or3fSfKhmQfJrWGCmHj/exec',
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwfdZ_fB22CEFEiCHFWwwI0QgVXM933OuNWyfA7Pe7aJEAgk1MbAq3iDNj3QsFYZn2j/exec',
 
   EVENT_TITLE: 'TECHNOVIZA 2K27',
   FEE_PER_PERSON: 300,
@@ -941,103 +941,320 @@ function validateRegisterForm() {
    PAYMENT PAGE (payment.html)
    Redirects to register.html if sessionStorage has no registration details.
    ============================================================================ */
+const ACTIVE_ORDER_KEY = 'technoviza2k27_active_order';
+let qrPollTimer = null;
+let qrExpiryTimer = null;
+let activeOrderState = null;
+
+function saveActiveOrder_(obj) {
+  activeOrderState = obj;
+  try {
+    localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify(obj));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function loadActiveOrder_() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ORDER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.orderId ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearActiveOrder_() {
+  activeOrderState = null;
+  try {
+    localStorage.removeItem(ACTIVE_ORDER_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function stopQrTimers_() {
+  if (qrPollTimer) clearInterval(qrPollTimer);
+  if (qrExpiryTimer) clearInterval(qrExpiryTimer);
+  qrPollTimer = null;
+  qrExpiryTimer = null;
+}
+
 function initPaymentPage() {
   const params = new URLSearchParams(window.location.search);
   const returnedOrderId = (params.get('order_id') || '').trim();
   const saved = loadSavedRegistration();
+  const resumedOrder = loadActiveOrder_();
 
-  // If returning from Cashfree checkout with ?order_id=..., verify immediately
-  if (returnedOrderId) {
-    if (saved) populatePaymentReview_(saved);
-    verifyCashfreeReturnOrder_(returnedOrderId);
+  if (!saved && !returnedOrderId && !resumedOrder) {
+    window.location.replace('register.html');
     return;
   }
+
+  state.pendingRegistration = saved;
+  if (saved) populatePaymentReview_(saved);
+
+  const upiAppBtn = $('upiAppBtn');
+  const newQrBtn = $('newQrBtn');
+  const submitBtn = $('submitRegBtn');
+  const mobilePayBtn = $('mobilePayBtn');
+
+  if (submitBtn) submitBtn.addEventListener('click', handleSubmitRegistration_);
+  if (newQrBtn) newQrBtn.addEventListener('click', () => startFreshQrOrder_(saved));
+  if (upiAppBtn) upiAppBtn.addEventListener('click', launchCashfreeUpiApp_);
+  if (mobilePayBtn) mobilePayBtn.addEventListener('click', launchCashfreeUpiApp_);
+
+  // 1. Returning from Cashfree mobile redirect (?order_id=...)
+  if (returnedOrderId) {
+    saveActiveOrder_({
+      orderId: returnedOrderId,
+      paymentSessionId: resumedOrder ? resumedOrder.paymentSessionId : '',
+      holdExpiresMs: resumedOrder ? resumedOrder.holdExpiresMs : (Date.now() + 15 * 60 * 1000),
+    });
+    setQrStatus_('Checking payment status…', 'pending');
+    pollOrderOnce_(returnedOrderId);
+    startQrPolling_(returnedOrderId);
+    return;
+  }
+
+  // 2. Resuming an existing order after closing/reloading the page
+  if (resumedOrder && resumedOrder.orderId) {
+    setQrStatus_('Resuming your previous order…', 'pending');
+    renderCashfreeQr_(resumedOrder.paymentSessionId);
+    startQrExpiryCountdown_(resumedOrder.holdExpiresMs);
+    pollOrderOnce_(resumedOrder.orderId);
+    startQrPolling_(resumedOrder.orderId);
+    return;
+  }
+
+  // 3. Brand new registration -> create a fresh Cashfree order and render QR
+  startFreshQrOrder_(saved);
+}
+
+async function startFreshQrOrder_(saved) {
+  stopQrTimers_();
+  hideFormAlert();
 
   if (!saved) {
     window.location.replace('register.html');
     return;
   }
 
-  state.pendingRegistration = saved;
-  populatePaymentReview_(saved);
+  if (state.registrationClosed || nowMs() > deadlineMs) {
+    setRegistrationClosed(true);
+    showFormAlert('Registration closed on 27/01/2027 at 11:59 PM IST.', 'error');
+    return;
+  }
 
-  const startPayment = async () => {
-    if (state.submitting) return;
-    hideFormAlert();
+  if (state.dailyFull) {
+    showFormAlert("Today's registrations are full, try again tomorrow.", 'error');
+    return;
+  }
 
-    if (state.registrationClosed || nowMs() > deadlineMs) {
-      setRegistrationClosed(true);
-      showFormAlert('Registration closed on 27/01/2027 at 11:59 PM IST.', 'error');
-      return;
-    }
+  if (!CONFIG.SCRIPT_URL || !CONFIG.SCRIPT_URL.startsWith('https://')) {
+    setQrStatus_('Backend URL missing in script.js', 'error');
+    showFormAlert(
+      'Deploy Code.gs as a Google Apps Script Web App and paste its URL into CONFIG.SCRIPT_URL inside script.js (see README.md).',
+      'info'
+    );
+    return;
+  }
 
-    if (state.dailyFull) {
-      showFormAlert("Today's registrations are full, try again tomorrow.", 'error');
-      return;
-    }
+  const submitBtn = $('submitRegBtn');
+  if (submitBtn) submitBtn.disabled = true;
+  if ($('newQrBtn')) $('newQrBtn').classList.add('hidden');
+  setQrStatus_('Generating fresh UPI QR code…', 'pending');
 
-    if (!CONFIG.SCRIPT_URL || !CONFIG.SCRIPT_URL.startsWith('https://')) {
-      showFormAlert(
-        'Backend is not connected yet. Deploy Code.gs as a Google Apps Script Web App and paste its URL into CONFIG.SCRIPT_URL inside script.js (see README.md).',
-        'info'
-      );
-      return;
-    }
+  try {
+    const orderRes = await postJson(CONFIG.SCRIPT_URL, {
+      action: 'createOrder',
+      leaderName: saved.leaderName,
+      email: saved.email,
+      phone: saved.phone,
+      college: saved.college,
+      department: saved.department,
+      year: saved.year,
+      events: saved.events,
+      teamMembers: saved.teamMembers || [],
+    });
 
-    if (typeof window.Cashfree !== 'function') {
-      showFormAlert('Could not load Cashfree Checkout. Please check your internet connection and refresh.', 'error');
-      return;
-    }
-
-    setPayBusy(true, 'Creating secure order…');
-    try {
-      const orderRes = await postJson(CONFIG.SCRIPT_URL, {
-        action: 'createOrder',
-        leaderName: saved.leaderName,
-        email: saved.email,
-        phone: saved.phone,
-        college: saved.college,
-        department: saved.department,
-        year: saved.year,
-        events: saved.events,
-        teamMembers: saved.teamMembers || [],
-      });
-
-      if (!orderRes.ok) {
-        if (orderRes.closed) setRegistrationClosed(true);
-        if (typeof orderRes.seatsLeftToday === 'number') {
-          updateSeatsUI(orderRes.seatsLeftToday, orderRes.dailyLimit || state.dailyLimit);
-        }
-        throw new Error(orderRes.message || 'Could not create Cashfree order.');
-      }
-
+    if (!orderRes.ok) {
+      if (orderRes.closed) setRegistrationClosed(true);
       if (typeof orderRes.seatsLeftToday === 'number') {
         updateSeatsUI(orderRes.seatsLeftToday, orderRes.dailyLimit || state.dailyLimit);
       }
-
-      // Launch Cashfree Web Checkout v3 (Sandbox mode)
-      const cashfree = window.Cashfree({ mode: 'sandbox' });
-      await cashfree.checkout({
-        paymentSessionId: orderRes.paymentSessionId,
-        redirectTarget: '_self',
-      });
-    } catch (err) {
-      setPayBusy(false, '');
-      showFormAlert(err.message || 'Could not start Cashfree checkout. Please try again.', 'error');
+      throw new Error(orderRes.message || 'Could not create Cashfree order.');
     }
+
+    if (typeof orderRes.seatsLeftToday === 'number') {
+      updateSeatsUI(orderRes.seatsLeftToday, orderRes.dailyLimit || state.dailyLimit);
+    }
+
+    const orderInfo = {
+      orderId: orderRes.orderId,
+      paymentSessionId: orderRes.paymentSessionId,
+      holdExpiresMs: orderRes.holdExpiresMs || (Date.now() + 15 * 60 * 1000),
+    };
+    saveActiveOrder_(orderInfo);
+
+    renderCashfreeQr_(orderInfo.paymentSessionId);
+    setQrStatus_('Waiting for payment…', 'pending');
+    startQrExpiryCountdown_(orderInfo.holdExpiresMs);
+    startQrPolling_(orderInfo.orderId);
+  } catch (err) {
+    setQrStatus_('Could not generate QR', 'error');
+    if ($('newQrBtn')) $('newQrBtn').classList.remove('hidden');
+    showFormAlert(err.message || 'Could not create Cashfree order. Please try again.', 'error');
+  }
+}
+
+async function renderCashfreeQr_(paymentSessionId) {
+  const mount = $('cfQrMount');
+  if (!mount) return;
+  if (!paymentSessionId || typeof window.Cashfree !== 'function') {
+    mount.innerHTML = '<div class="qr-placeholder">Use <strong>Pay with UPI App</strong> below to pay.</div>';
+    return;
+  }
+
+  try {
+    const cashfree = window.Cashfree({ mode: 'sandbox' });
+    const upiQr = cashfree.create('upiQr', {
+      values: { size: '216px' },
+    });
+    mount.innerHTML = '';
+    upiQr.mount('#cfQrMount');
+    await cashfree.pay({
+      paymentMethod: upiQr,
+      paymentSessionId,
+    });
+  } catch {
+    mount.innerHTML = '<div class="qr-placeholder">QR unavailable here. Tap <strong>Pay with UPI App</strong> below.</div>';
+  }
+}
+
+async function launchCashfreeUpiApp_() {
+  if (!activeOrderState || !activeOrderState.paymentSessionId) {
+    showFormAlert('No active payment order found. Click Generate New QR first.', 'error');
+    return;
+  }
+  if (typeof window.Cashfree !== 'function') {
+    showFormAlert('Could not load Cashfree SDK. Please check your internet connection.', 'error');
+    return;
+  }
+  try {
+    const cashfree = window.Cashfree({ mode: 'sandbox' });
+    await cashfree.checkout({
+      paymentSessionId: activeOrderState.paymentSessionId,
+      redirectTarget: '_self',
+    });
+  } catch (err) {
+    showFormAlert(err.message || 'Could not open UPI app checkout.', 'error');
+  }
+}
+
+function startQrExpiryCountdown_(holdExpiresMs) {
+  if (qrExpiryTimer) clearInterval(qrExpiryTimer);
+  const timerEl = $('cfQrTimer');
+
+  const tick = () => {
+    const diff = Number(holdExpiresMs || 0) - Date.now();
+    if (diff <= 0) {
+      stopQrTimers_();
+      if (timerEl) timerEl.textContent = 'QR expired';
+      setQrStatus_('QR expired — generate a new QR', 'error');
+      if ($('newQrBtn')) $('newQrBtn').classList.remove('hidden');
+      if ($('submitRegBtn')) $('submitRegBtn').disabled = true;
+      return;
+    }
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    if (timerEl) timerEl.textContent = `QR expires in: ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  $('payNowBtn').addEventListener('click', startPayment);
-  const mobilePayBtn = $('mobilePayBtn');
-  if (mobilePayBtn) mobilePayBtn.addEventListener('click', startPayment);
+  tick();
+  qrExpiryTimer = setInterval(tick, 1000);
+}
+
+function startQrPolling_(orderId) {
+  if (qrPollTimer) clearInterval(qrPollTimer);
+  qrPollTimer = setInterval(() => pollOrderOnce_(orderId), 4000);
+}
+
+async function pollOrderOnce_(orderId) {
+  if (!CONFIG.SCRIPT_URL || !orderId) return;
+  try {
+    const res = await postJson(CONFIG.SCRIPT_URL, {
+      action: 'checkOrderStatus',
+      order_id: orderId,
+    });
+    if (!res.ok) return;
+
+    if (res.alreadySubmitted) {
+      stopQrTimers_();
+      clearActiveOrder_();
+      clearSavedRegistration();
+      setQrStatus_('Order already submitted', 'verified');
+      showFormAlert('This payment order has already been used for a registration.', 'info');
+      return;
+    }
+
+    if (res.paid && res.amountMatches) {
+      stopQrTimers_();
+      setQrStatus_('Payment verified', 'verified');
+      if ($('cfQrTimer')) $('cfQrTimer').textContent = 'Ready to submit!';
+      if ($('newQrBtn')) $('newQrBtn').classList.add('hidden');
+      if ($('submitRegBtn')) $('submitRegBtn').disabled = false;
+      hideFormAlert();
+    }
+  } catch {
+    // Silent retry on next poll interval
+  }
+}
+
+async function handleSubmitRegistration_() {
+  if (!activeOrderState || !activeOrderState.orderId) {
+    showFormAlert('No verified order found. Please generate a QR and complete payment.', 'error');
+    return;
+  }
+
+  setPayBusy(true, 'Confirming payment on server…');
+  hideFormAlert();
+
+  try {
+    const verifyRes = await postJson(CONFIG.SCRIPT_URL, {
+      action: 'submitRegistration',
+      order_id: activeOrderState.orderId,
+    });
+
+    if (!verifyRes.ok) {
+      throw new Error(verifyRes.message || 'Payment not confirmed yet. Please wait and try again.');
+    }
+
+    stopQrTimers_();
+    clearActiveOrder_();
+    clearSavedRegistration();
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    showSuccessReceipt(verifyRes);
+  } catch (err) {
+    showFormAlert(err.message || 'Could not submit registration. Please try again.', 'error');
+  } finally {
+    setPayBusy(false, '');
+  }
+}
+
+function setQrStatus_(text, kind) {
+  const el = $('cfQrStatus');
+  if (!el) return;
+  el.textContent = text;
+  el.className = `cf-qr-status status-${kind}`;
 }
 
 function populatePaymentReview_(saved) {
   const participantCount = 1 + (Array.isArray(saved.teamMembers) ? saved.teamMembers.length : 0);
-
-  if (!state.registrationClosed && $('payBtnText')) {
-    $('payBtnText').textContent = 'Pay with Cashfree';
-  }
 
   $('payReviewLeader').textContent = saved.leaderName || '—';
   $('payReviewEmail').textContent = saved.email || '—';
@@ -1049,42 +1266,6 @@ function populatePaymentReview_(saved) {
     ? saved.teamMembers.join(', ')
     : 'None (Solo)';
   $('payReviewCount').textContent = participantCount === 1 ? '1 person (Leader)' : `${participantCount} people`;
-}
-
-async function verifyCashfreeReturnOrder_(orderId) {
-  if (!CONFIG.SCRIPT_URL || !CONFIG.SCRIPT_URL.startsWith('https://')) {
-    showFormAlert('Backend URL is missing in script.js. Cannot verify payment.', 'error');
-    return;
-  }
-
-  setPayBusy(true, 'Verifying payment with Cashfree…');
-  showFormAlert('Confirming your payment status with Cashfree, please wait…', 'info');
-
-  try {
-    const verifyRes = await postJson(CONFIG.SCRIPT_URL, {
-      action: 'verifyPayment',
-      order_id: orderId,
-    });
-
-    if (!verifyRes.ok || (verifyRes.paymentStatus !== 'Verified' && verifyRes.paymentStatus !== 'Over limit')) {
-      throw new Error(verifyRes.message || 'Payment not confirmed as PAID yet. If money was deducted, it will be rechecked automatically.');
-    }
-
-    hideFormAlert();
-    clearSavedRegistration();
-    // Clean order_id from URL bar
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-    showSuccessReceipt(verifyRes);
-  } catch (err) {
-    showFormAlert(
-      err.message || 'Could not verify payment right now. If money was deducted, our system will recheck automatically.',
-      'error'
-    );
-  } finally {
-    setPayBusy(false, '');
-  }
 }
 
 async function postJson(url, bodyObj) {
@@ -1103,16 +1284,14 @@ async function postJson(url, bodyObj) {
 
 function setPayBusy(busy, label) {
   state.submitting = busy;
-  const btn = $('payNowBtn');
-  const mobileBtn = $('mobilePayBtn');
+  const btn = $('submitRegBtn');
   const spinner = $('paySpinner');
-  if (btn) btn.disabled = busy || state.registrationClosed || state.dailyFull;
-  if (mobileBtn) mobileBtn.disabled = busy || state.registrationClosed || state.dailyFull;
+  if (btn) btn.disabled = busy;
   if (spinner) spinner.classList.toggle('hidden', !busy);
-  if ($('payBtnText')) {
-    $('payBtnText').textContent = busy
+  if ($('submitRegBtnText')) {
+    $('submitRegBtnText').textContent = busy
       ? (label || 'Processing…')
-      : 'Pay with Cashfree';
+      : 'Submit Registration';
   }
 }
 
