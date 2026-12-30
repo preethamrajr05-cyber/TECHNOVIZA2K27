@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050816" />
+  <title>Payment — TECHNOVIZA 2K27</title>
+  <meta
+    name="description"
+    content="Step 2: Complete your secure online payment via Cashfree for TECHNOVIZA 2K27. Registration Fee: ₹300 per person."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script>(function(){try{var t=localStorage.getItem('technoviza-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body data-page="payment">
+  <a class="skip-link" href="#mainContent">Skip to payment</a>
+
+  <!-- Shared Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand" aria-label="TECHNOVIZA 2K27 Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="32" height="32" rx="9" stroke="url(#brandGrad)" stroke-width="2" />
+            <circle cx="18" cy="18" r="4" fill="#00e5ff" />
+            <circle cx="10" cy="12" r="2.2" fill="#8b5cf6" />
+            <circle cx="26" cy="12" r="2.2" fill="#8b5cf6" />
+            <circle cx="11" cy="25" r="2.2" fill="#00e5ff" />
+            <circle cx="25" cy="25" r="2.2" fill="#00e5ff" />
+            <path d="M12 13L15.5 16M24 13L20.5 16M13 23.5L15.8 20.5M23 23.5L20.2 20.5" stroke="url(#brandGrad)" stroke-width="1.6" stroke-linecap="round" />
+            <defs>
+              <linearGradient id="brandGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00e5ff" />
+                <stop offset="1" stop-color="#8b5cf6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>TECHNOVIZA <span>2K27</span></strong>
+          <small>Dept. of AIML</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
+        <a href="index.html">Home</a>
+        <a href="events.html">Events</a>
+        <a href="register.html">Register</a>
+        <a href="payment.html" class="active" aria-current="page">Payment</a>
+        <a href="contact.html">Contact</a>
+        <div class="theme-switcher" role="group" aria-label="Theme color options">
+          <button type="button" class="theme-opt" data-theme-set="light" aria-label="Light mode">Light</button>
+          <button type="button" class="theme-opt" data-theme-set="dark" aria-label="Dark mode">Dark</button>
+        </div>
+        <a href="register.html" class="btn btn-sm btn-primary nav-cta" id="navRegisterBtn">Register Now</a>
+      </nav>
+
+      <button
+        class="menu-toggle"
+        id="menuToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="navLinks"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <!-- Page Header -->
+    <section class="page-hero">
+      <div class="container">
+        <div class="flow-steps" aria-label="Registration Progress">
+          <a href="register.html" class="flow-step flow-done">1. Registration Details</a>
+          <span class="flow-sep" aria-hidden="true">&rarr;</span>
+          <span class="flow-step flow-active">2. Secure Payment</span>
+        </div>
+        <h1>Complete Payment</h1>
+        <p>
+          Review your registration details and pay securely via <strong>Cashfree</strong> (UPI, Cards, Netbanking, or Wallets).
+          Your registration is confirmed and marked <strong>Verified</strong> automatically after Cashfree confirms payment.
+        </p>
+        <div class="seats-pill" id="seatsPill" aria-live="polite">
+          <span class="seats-dot" aria-hidden="true"></span>
+          <span id="seatsText">Daily limit: <strong>50</strong> participants / day</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="container">
+        <!-- Closed Banner (shown automatically after deadline) -->
+        <div class="closed-banner hidden" id="closedBanner" role="alert">
+          <div class="closed-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+            </svg>
+          </div>
+          <div>
+            <h3>Registrations Are Closed</h3>
+            <p>
+              Online registration closed on <strong>27/01/2027 at 11:59 PM IST</strong>. For urgent queries, please reach out on the <a href="contact.html" class="inline-link">Contact page</a>.
+            </p>
+          </div>
+        </div>
+
+        <div class="register-layout">
+          <!-- Cashfree Payment Card -->
+          <div class="reg-form glass-card" id="paymentPanel">
+            <div class="payment-fee-callout">
+              <div>
+                <span class="payment-fee-label">Registration Fee: ₹300 per person</span>
+              </div>
+            </div>
+
+            <div class="cashfree-info-card">
+              <div class="cf-head">
+                <span class="cf-shield" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <polyline points="9 12 11 14 15 10" />
+                  </svg>
+                </span>
+                <div>
+                  <h3>Cashfree Secure Checkout</h3>
+                  <p>Pay securely using UPI (GPay, PhonePe, Paytm), Debit/Credit Cards, Netbanking, or Wallets.</p>
+                </div>
+              </div>
+
+              <ul class="cf-bullets">
+                <li>Your details are saved safely before checkout opens so your payment is never lost if your browser closes.</li>
+                <li>The exact payable amount is calculated and verified by the server.</li>
+                <li>Your registration is saved as <strong>Verified</strong> immediately after Cashfree confirms the order is <strong>PAID</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="form-alert hidden" id="formAlert" role="alert" aria-live="assertive"></div>
+
+            <div class="submit-row">
+              <button type="button" class="btn btn-lg btn-primary btn-full" id="payNowBtn">
+                <span class="btn-spinner hidden" id="paySpinner" aria-hidden="true"></span>
+                <span id="payBtnText">Pay with Cashfree</span>
+              </button>
+              <p class="submit-note">
+                Secured by <strong>Cashfree Payments</strong> &bull; You will return here automatically after payment.
+              </p>
+            </div>
+          </div>
+
+          <!-- Registration Review Sidebar -->
+          <aside class="summary-sidebar" aria-label="Registration Details Review">
+            <div class="summary-card glass-card">
+              <div class="summary-head">
+                <span class="mono-tag">REVIEW DETAILS</span>
+                <h3>Your Registration</h3>
+              </div>
+
+              <div class="summary-fee-tag">Registration Fee: <strong>₹300 per person</strong></div>
+
+              <dl class="summary-list">
+                <div>
+                  <dt>Leader</dt>
+                  <dd id="payReviewLeader">—</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd id="payReviewEmail">—</dd>
+                </div>
+                <div>
+                  <dt>Phone</dt>
+                  <dd id="payReviewPhone">—</dd>
+                </div>
+                <div>
+                  <dt>College</dt>
+                  <dd id="payReviewCollege">—</dd>
+                </div>
+                <div>
+                  <dt>Dept &amp; Year</dt>
+                  <dd id="payReviewDeptYear">—</dd>
+                </div>
+                <div>
+                  <dt>Events</dt>
+                  <dd id="payReviewEvents">—</dd>
+                </div>
+                <div>
+                  <dt>Team Members</dt>
+                  <dd id="payReviewMembers">None (Solo)</dd>
+                </div>
+                <div>
+                  <dt>Participants</dt>
+                  <dd id="payReviewCount">1 person</dd>
+                </div>
+              </dl>
+
+              <a href="register.html" class="btn btn-ghost btn-sm btn-full edit-details-btn">
+                &larr; Edit Registration Details
+              </a>
+
+              <div class="summary-deadline">
+                <small>Last date to register</small>
+                <strong>27/01/2027, 11:59 PM IST</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Registration Success Modal -->
+  <div class="modal-backdrop hidden" id="successModal" role="dialog" aria-modal="true" aria-labelledby="successTitle">
+    <div class="modal-panel glass-card success-panel">
+      <div class="success-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <h3 id="successTitle">Payment Verified &amp; Registered!</h3>
+      <p class="success-sub">
+        Thank you for registering for <strong>TECHNOVIZA 2K27</strong>. Your payment has been confirmed and marked as:
+      </p>
+      <span class="status-pill status-open" id="successStatusPill">Verified</span>
+
+      <dl class="receipt-grid" id="successReceipt"></dl>
+
+      <p class="success-tip">
+        Please save your <strong>Registration ID</strong> and <strong>Order ID</strong> and bring your college ID on 29/01/2027. Lunch will be provided!
+      </p>
+      <a href="index.html" class="btn btn-primary btn-full" id="successHomeBtn">Back to Home</a>
+    </div>
+  </div>
+
+  <!-- Shared Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong class="footer-title">TECHNOVIZA <span>2K27</span></strong>
+        <p>Where Ideas Meet Intelligence &bull; Shree Venkateshwara Hi-Tech Engineering College (Dept. of AIML)</p>
+      </div>
+      <div class="footer-meta">
+        <span>29/01/2027 (Friday) &bull; College Auditorium &bull; Lunch will be provided</span>
+        <span>Registration Fee: ₹300 per person &bull; Last date: 27/01/2027</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Quick Action Bar -->
+  <div class="mobile-cta-bar" id="mobileCtaBar">
+    <div>
+      <small>Registration Fee</small>
+      <strong>₹300 per person</strong>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="mobilePayBtn">Pay Now</button>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Cashfree JS SDK v3 -->
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js" defer></script>
+  <script src="script.js" defer></script>
+</body>
+</html>
